@@ -57,6 +57,23 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
+-- Jeux Hypergryph/Gryphline (Arknights: Endfield…) : le SDK ouvre une 2e fenêtre « UIPlatform »
+-- (connexion, conditions d'utilisation, annonces) par-dessus le jeu. Sans règle elle est rangée en
+-- mosaïque à côté du jeu : on la fait flotter, centrée au-dessus.
+hl.window_rule({
+    name = "hg-sdk-popup",
+    match = { class = "steam_app_[0-9]+", title = "UIPlatform" },
+    float = true,
+    center = true,
+})
+-- Le jeu se comporte comme une fenêtre normale (mosaïque) : ses propres demandes de plein écran
+-- sont ignorées, Super+F (ou Super+Alt+F) le met en plein écran quand on veut.
+hl.window_rule({
+    name = "hg-game-windowed",
+    match = { class = "steam_app_[0-9]+", title = "Endfield" },
+    suppress_event = "fullscreen maximize",
+})
+
 -- Vue d'ensemble des espaces de travail : miniatures des fenêtres, glisser-déposer, recherche.
 hl.unbind("SUPER + TAB")
 hl.bind("SUPER + TAB", hl.dsp.global("caelestia:overview"))
