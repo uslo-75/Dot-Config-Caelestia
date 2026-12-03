@@ -166,7 +166,7 @@ Validation locale complète :
 
 ## Compatibilité et sécurité
 
-Les correctifs QML (`patches/caelestia-shell-main.patch` + fichiers ajoutés dans `overlay/`) sont basés sur Caelestia Shell `main` (commit `f80a980`, paquets `caelestia-shell-git` et `caelestia-cli-git`) et Quickshell 0.3.2. Ils sont testés avant application ; une version incompatible provoque un arrêt sans écraser les fichiers QML.
+Les correctifs QML (`patches/caelestia-shell-main.patch` + fichiers ajoutés dans `overlay/`) sont basés sur Caelestia Shell `main` (commit `40bb89f`, paquets `caelestia-shell-git` et `caelestia-cli-git`), Quickshell 0.3.2 et Hyprland 0.57 (configuration Lua seulement : depuis ce commit, Caelestia ne gère plus l'ancienne syntaxe hyprlang). Ils sont testés avant application ; une version incompatible provoque un arrêt sans écraser les fichiers QML.
 
 Le dépôt exclut volontairement les configurations `monitor`, caches, logs, historiques du presse-papiers, fichiers d'état contenant des chemins absolus et sauvegardes locales. Les règles d'écran de chaque machine vivent dans `~/.config/caelestia/hypr-monitors.lua`, chargé par `hypr-user.lua` s'il existe : lors d'une réinstallation, l'installeur y déplace les `hl.monitor` présents dans l'ancien `hypr-user.lua` avant de le remplacer.
 

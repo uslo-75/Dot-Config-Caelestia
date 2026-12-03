@@ -47,21 +47,13 @@ Scope {
     // Flou et fondu de la couche par Hyprland, comme pour les panneaux du shell.
     function applyLayerRules(): void {
         const blur = Colours.transparency.enabled;
-        if (Hypr.usingLua)
-            Hypr.extras.batchMessage([`eval hl.layer_rule({ match = { namespace = "caelestia-overview" }, animation = "fade", blur = ${blur}, ignore_alpha = 0.05 })`]);
-        else
-            Hypr.extras.batchMessage(["keyword layerrule animation fade, match:namespace caelestia-overview", `keyword layerrule blur ${blur ? 1 : 0}, match:namespace caelestia-overview`, "keyword layerrule ignore_alpha 0.05, match:namespace caelestia-overview"]);
+        Hypr.extras.batchMessage([`eval hl.layer_rule({ match = { namespace = "caelestia-overview" }, animation = "fade", blur = ${blur}, ignore_alpha = 0.05 })`]);
     }
 
     Component.onCompleted: applyLayerRules()
 
     Connections {
         function onConfigReloaded(): void {
-            root.applyLayerRules();
-        }
-
-        // Au démarrage, le type de configuration (Lua ou non) n'est pas encore connu.
-        function onUsingLuaChanged(): void {
             root.applyLayerRules();
         }
 

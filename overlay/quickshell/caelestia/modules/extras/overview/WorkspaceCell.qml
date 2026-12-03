@@ -17,7 +17,7 @@ Item {
     required property var wsKey // Numéro, ou "special:nom"
 
     readonly property bool special: typeof wsKey === "string"
-    readonly property HyprlandWorkspace workspace: Hypr.workspaces.values.find(w => special ? w.name === wsKey : w.id === wsKey) ?? null
+    readonly property HyprlandWorkspace workspace: (special ? Hypr.workspaces.values.find(w => w.name === wsKey) ?? null : Hypr.workspaceByAddress(String(wsKey)))
     readonly property HyprlandMonitor monitor: workspace?.monitor ?? view.monitor
     // Zone utile de l'écran de cet espace, ramenée dans la case en gardant ses proportions.
     readonly property var area: view.usableArea(monitor)
@@ -27,7 +27,7 @@ Item {
 
     readonly property var windows: view.windowsFor(wsKey)
     // Affiché en ce moment sur son écran.
-    readonly property bool visibleNow: special ? monitor?.lastIpcObject?.specialWorkspace?.name === wsKey : monitor?.activeWorkspace?.id === wsKey
+    readonly property bool visibleNow: special ? Hypr.specialWorkspaceFor(monitor)?.name === wsKey : monitor?.activeWorkspace?.address === String(wsKey)
     readonly property bool selected: view.selectedWindow === null && view.selectedWs === wsKey
     readonly property bool dropTarget: view.dragWindow !== null && view.dropKey === wsKey && !windows.includes(view.dragWindow)
     readonly property bool otherMonitor: !special && monitor !== view.monitor

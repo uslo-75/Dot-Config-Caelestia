@@ -31,12 +31,13 @@ Item {
     readonly property int columns: Math.max(1, conf.columns)
     readonly property int rows: Math.max(1, conf.rows)
     readonly property int perPage: columns * rows
-    readonly property int activeId: Math.max(1, monitor?.activeWorkspace?.id ?? 1)
+    // Hyprland 0.57 : l'adresse d'un espace numéroté est son numéro (les ids ne servent plus).
+    readonly property int activeId: Math.max(1, Number(monitor?.activeWorkspace?.address) || 1)
     readonly property int firstId: Math.floor((activeId - 1) / perPage) * perPage + 1
     readonly property var ids: Array.from({
         length: perPage
     }, (_, i) => firstId + i)
-    readonly property var specials: conf.showSpecial ? Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && w.toplevels.values.length > 0).map(w => w.name).sort() : []
+    readonly property var specials: conf.showSpecial ? Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && w.toplevels.values.length > 0).map(w => w.name).sort() : []
     readonly property var cellKeys: [...ids, ...specials]
 
     // ---- Fenêtres ----
@@ -73,7 +74,7 @@ Item {
     readonly property real cellH: Math.round(cellW * area.h / area.w)
 
     function wsKey(ws: HyprlandWorkspace): var {
-        return ws.name.startsWith("special:") ? ws.name : ws.id;
+        return Hypr.isSpecialWorkspace(ws) ? ws.name : Number(ws.address);
     }
 
     function windowsFor(key: var): var {
@@ -104,23 +105,19 @@ Item {
         return normalise(toplevel.title ?? "").includes(q) || normalise(cls).includes(q) || normalise(DesktopEntries.heuristicLookup(cls)?.name ?? "").includes(q);
     }
 
-    function dispatch(lua: string, legacy: string): void {
-        Hypr.dispatch(Hypr.usingLua ? lua : legacy);
-    }
-
     function close(): void {
         overview.hide();
     }
 
     function focusWindow(toplevel: HyprlandToplevel): void {
-        dispatch(`hl.dsp.focus({ window = "address:0x${toplevel.address}" })`, `focuswindow address:0x${toplevel.address}`);
+        Hypr.dispatch(`hl.dsp.focus({ window = "address:0x${toplevel.address}" })`);
         close();
     }
 
     function goTo(key: var): void {
         if (typeof key === "string") {
-            if (monitor?.lastIpcObject?.specialWorkspace?.name !== key)
-                Hypr.toggleSpecial(Hypr.trimWsName(key));
+            if (Hypr.specialWorkspaceFor(monitor)?.name !== key)
+                Hypr.toggleSpecial(key);
         } else {
             Hypr.focusWorkspace(key);
         }
@@ -128,13 +125,13 @@ Item {
     }
 
     function moveWindow(toplevel: HyprlandToplevel, key: var): void {
-        dispatch(`hl.dsp.window.move({ window = "address:0x${toplevel.address}", workspace = "${key}", follow = false })`, `movetoworkspacesilent ${key},address:0x${toplevel.address}`);
+        Hypr.dispatch(`hl.dsp.window.move({ window = "address:0x${toplevel.address}", workspace = ${Hypr.luaString(String(key))}, follow = false })`);
     }
 
     function closeWindow(toplevel: HyprlandToplevel): void {
         if (selectedWindow === toplevel)
             selectedWindow = null;
-        dispatch(`hl.dsp.window.close({ window = "address:0x${toplevel.address}" })`, `closewindow address:0x${toplevel.address}`);
+        Hypr.dispatch(`hl.dsp.window.close({ window = "address:0x${toplevel.address}" })`);
     }
 
     // Case sous un point de la scène (pour le glisser-déposer).
