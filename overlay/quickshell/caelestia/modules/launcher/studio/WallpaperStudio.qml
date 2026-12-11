@@ -110,7 +110,7 @@ Item {
             return 1200;
         const barMargins = Math.max(Config.border.thickness, panels.bar.implicitWidth);
         let outerMargins = 0;
-        if ((screenState.utilities || screenState.sidebar) && panels.utilities.implicitWidth > outerMargins)
+        if (panels.utilities.shouldBeActive && panels.utilities.implicitWidth > outerMargins)
             outerMargins = panels.utilities.implicitWidth;
         return screen.width - Config.border.rounding * 4 - (barMargins + outerMargins) * 2 - Tokens.padding.large * 2;
     }

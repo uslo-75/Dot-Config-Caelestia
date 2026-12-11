@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia.Services
 import qs.services
-import qs.modules.lock
 
 // Verrouillage à l'ouverture de la session : avec une connexion automatique, l'écran de
 // verrouillage du shell sert d'écran de connexion (réglage `lock.atStartup` d'extras.json).
@@ -11,7 +11,6 @@ import qs.modules.lock
 Scope {
     id: root
 
-    required property Lock lock
     // "" tant que rien n'est décidé, puis ce qui s'est passé (commande `startupLock status`).
     property string outcome
 
@@ -46,7 +45,7 @@ f="\${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-\${HYPRLAND_INSTANCE_SIGNATURE:-d
             if (code !== 0) {
                 root.outcome = "shell redémarré en cours de session : pas de verrouillage";
             } else if (Extras.lock.atStartup) {
-                root.lock.lock.locked = true;
+                SessionManager.lockRequested();
                 root.outcome = "session verrouillée à l'ouverture";
             } else {
                 root.outcome = "ouverture de session : option désactivée";
@@ -57,7 +56,7 @@ f="\${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-\${HYPRLAND_INSTANCE_SIGNATURE:-d
     IpcHandler {
         // Ce que le shell a décidé à son démarrage, et l'état du verrou.
         function status(): string {
-            return `${root.outcome || "en attente des réglages"} · option ${Extras.lock.atStartup ? "activée" : "désactivée"} · écran ${root.lock.lock.locked ? "verrouillé" : "déverrouillé"}`;
+            return `${root.outcome || "en attente des réglages"} · option ${Extras.lock.atStartup ? "activée" : "désactivée"} · écran ${SessionManager.locked ? "verrouillé" : "déverrouillé"}`;
         }
 
         target: "startupLock"

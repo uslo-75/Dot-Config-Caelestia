@@ -27,7 +27,7 @@ index 1c7fbdb..b1f14ba 100644
                  to: 0
                  duration: 23500
 diff --git a/components/widgets/WallpaperImpl.qml b/components/widgets/WallpaperImpl.qml
-index 1c971b1..fd5d1c5 100644
+index 57b2e02..a8075ce 100644
 --- a/components/widgets/WallpaperImpl.qml
 +++ b/components/widgets/WallpaperImpl.qml
 @@ -6,10 +6,23 @@ import Caelestia.Shaders
@@ -54,7 +54,7 @@ index 1c971b1..fd5d1c5 100644
          CUtils.dependency(Config.background.wallpaperTransition);
          let transition = CUtils.enumToString(Config.background, "wallpaperTransition");
          if (!transition)
-@@ -18,34 +31,176 @@ Item {
+@@ -18,35 +31,180 @@ Item {
          transition = transition[0].toLowerCase() + transition.slice(1);
          return Shaders[transition] ?? Shaders.crossfade;
      }
@@ -87,13 +87,17 @@ index 1c971b1..fd5d1c5 100644
 +    // tant que `live` lit encore l'ancien.
 +    readonly property string stillTarget: previewStill !== "" ? previewStill : live.source === playable ? "" : actualStill
 +
-+    // Pause automatique (plein écran, jeu) demandée par Wallpaper.qml, appliquée avec un délai :
-+    // elle décharge le lecteur, autant le faire après l'animation de passage en plein écran.
++    // Pause automatique (plein écran, jeu, session verrouillée) demandée par Wallpaper.qml,
++    // appliquée avec un délai pour ne pas gêner l'animation de passage en plein écran. La vidéo
++    // ralentit puis s'arrête ; le lecteur reste chargé `unloadDelay` ms avant d'être déchargé,
++    // si bien qu'une reprise rapide ne coûte pas de rechargement.
 +    property bool autoPaused
 +    property bool paused
 +
 +    // Ce qui est affiché une fois la transition terminée.
 +    property Item shown: live
++    // Pause demandée de l'extérieur (API amont) ; Wallpaper.qml passe par autoPaused.
+     property bool playing: true
      property ShaderEffectSource currentCapture: capture1
      property real transitionProgress: 1
 +    property bool capturing
@@ -237,7 +241,7 @@ index 1c971b1..fd5d1c5 100644
      }
  
      ShaderEffectSource {
-@@ -55,14 +210,7 @@ Item {
+@@ -56,14 +214,7 @@ Item {
          live: false
          visible: false
  
@@ -253,7 +257,7 @@ index 1c971b1..fd5d1c5 100644
      }
  
      ShaderEffectSource {
-@@ -72,28 +220,33 @@ Item {
+@@ -73,29 +224,34 @@ Item {
          live: false
          visible: false
  
@@ -272,9 +276,10 @@ index 1c971b1..fd5d1c5 100644
          id: live
  
          anchors.fill: parent
--        playing: PersistentState.wallpaperPlaying
+-        playing: PersistentState.wallpaperPlaying && root.playing
 +        visible: root.shown === live || root.transitionProgress < 1
-+        playing: PersistentState.wallpaperPlaying && !root.paused
++        playing: PersistentState.wallpaperPlaying && root.playing && !root.paused
+         unloadDelay: 10000
          animate: false
          layer.enabled: true
  
@@ -300,7 +305,7 @@ index 1c971b1..fd5d1c5 100644
      }
  
      ShaderEffect {
-@@ -106,6 +259,6 @@ Item {
+@@ -108,6 +264,6 @@ Item {
          anchors.fill: parent
          visible: root.transitionProgress < 1
          vertexShader: Shaders.passthrough
@@ -309,16 +314,13 @@ index 1c971b1..fd5d1c5 100644
      }
  }
 diff --git a/daemons/Shortcuts.qml b/daemons/Shortcuts.qml
-index adc4e4c..c9e34b2 100644
+index 68ea28f..49d7812 100644
 --- a/daemons/Shortcuts.qml
 +++ b/daemons/Shortcuts.qml
-@@ -11,7 +11,28 @@ Scope {
-     id: root
- 
+@@ -13,6 +13,27 @@ Scope {
      property bool launcherInterrupted
--    readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
-+    readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1) ?? false
-+
+     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+ 
 +    // Ouvre le launcher dans un mode (studio de fonds, presse-papiers) ; referme s'il y est déjà.
 +    function toggleLauncherMode(mode: string): void {
 +        const screenState = ShellState.forActive();
@@ -339,9 +341,10 @@ index adc4e4c..c9e34b2 100644
 +        LauncherState.open(mode, screenState);
 +        screenState.launcher = true;
 +    }
- 
++
      // qmllint disable unresolved-type
      CustomShortcut {
+         // qmllint enable unresolved-type
 @@ -75,6 +96,70 @@ Scope {
          }
      }
@@ -465,7 +468,7 @@ index adc4e4c..c9e34b2 100644
          function info(title: string, message: string, icon: string): void {
              Toaster.toast(title, message, icon, Toast.Info);
 diff --git a/modules/background/Background.qml b/modules/background/Background.qml
-index 9730f62..096e7d6 100644
+index 76a740f..096e7d6 100644
 --- a/modules/background/Background.qml
 +++ b/modules/background/Background.qml
 @@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
@@ -585,19 +588,17 @@ index 9730f62..096e7d6 100644
          Item {
              id: behindClock
  
-@@ -47,7 +134,10 @@ Variants {
-                 anchors.fill: parent
+@@ -48,7 +135,8 @@ Variants {
                  active: Config.background.wallpaperEnabled
  
--                sourceComponent: Wallpaper {}
-+                sourceComponent: Wallpaper {
+                 sourceComponent: Wallpaper {
+-                    screen: win.screen
 +                    screen: win.modelData
 +                    covered: win.covered
-+                }
+                 }
              }
  
-             Visualiser {
-@@ -57,6 +147,15 @@ Variants {
+@@ -59,6 +147,15 @@ Variants {
              }
          }
  
@@ -614,25 +615,19 @@ index 9730f62..096e7d6 100644
              id: clockLoader
  
 diff --git a/modules/background/Wallpaper.qml b/modules/background/Wallpaper.qml
-index 0f6363e..eeb6378 100644
+index fcede1d..f644a06 100644
 --- a/modules/background/Wallpaper.qml
 +++ b/modules/background/Wallpaper.qml
-@@ -1,8 +1,10 @@
- pragma ComponentBehavior: Bound
- 
- import QtQuick
-+import Quickshell
+@@ -4,6 +4,7 @@ import QtQuick
+ import Quickshell
  import Caelestia.Config
  import Caelestia.I18n
 +import Caelestia.State
+ import Caelestia.Services
  import qs.components
  import qs.components.filedialog
- import qs.components.widgets
-@@ -12,8 +14,13 @@ import qs.utils
- Item {
-     id: root
- 
-+    property ShellScreen screen
+@@ -17,6 +18,10 @@ Item {
+     required property ShellScreen screen
      property bool completed
  
 +    // Une fenêtre en vrai plein écran couvre ce fond (voir Background.qml) : inutile de décoder
@@ -642,12 +637,19 @@ index 0f6363e..eeb6378 100644
      Component.onCompleted: completed = true
  
      Loader {
-@@ -86,5 +93,7 @@ Item {
+@@ -89,12 +94,7 @@ Item {
          id: impl
  
          anchors.fill: parent
+-        playing: {
+-            if (SessionManager.locked)
+-                return false;
+-
+-            const mon = Hypr.monitorFor(root.screen);
+-            return !Hypr.hasFullscreenWindowOnWs(mon?.activeWorkspace) && !Hypr.hasFullscreenWindowOnWs(Hypr.specialWorkspaceFor(mon));
+-        }
 +        screenName: root.screen?.name ?? ""
-+        autoPaused: root.covered || RuntimeState.gameMode
++        autoPaused: root.covered || RuntimeState.gameMode || SessionManager.locked
      }
  }
 diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
@@ -831,23 +833,6 @@ index ecb2d24..b853f9f 100644
  
          sourceComponent: Content {
              screenState: root.screenState
-diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
-index 73b499b..b67c390 100644
---- a/modules/drawers/ContentWindow.qml
-+++ b/modules/drawers/ContentWindow.qml
-@@ -24,10 +24,10 @@ StyledWindow {
- 
-     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-     readonly property HyprlandWorkspace specialWs: Hypr.specialWorkspaceFor(monitor)
--    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
-+    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1) ?? false
-     readonly property bool hasFullscreen: {
-         if (specialWs)
--            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
-+            return specialWs.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1);
-         return hasFullscreenOnNormalWs;
-     }
- 
 diff --git a/modules/launcher/Content.qml b/modules/launcher/Content.qml
 index f5058f0..979370f 100644
 --- a/modules/launcher/Content.qml
@@ -1942,6 +1927,19 @@ index 0d24069..de674ea 100644
      }
  
      Timer {
+diff --git a/services/Hypr.qml b/services/Hypr.qml
+index 4c95598..d731b45 100644
+--- a/services/Hypr.qml
++++ b/services/Hypr.qml
+@@ -57,7 +57,7 @@ Singleton {
+     }
+ 
+     function hasFullscreenWindowOnWs(ws: HyprlandWorkspace): bool {
+-        return ws?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
++        return ws?.toplevels.values.some(t => (t.lastIpcObject?.fullscreen ?? 0) > 1) ?? false;
+     }
+ 
+     function hasFullscreenWindow(mon: HyprlandMonitor): bool {
 diff --git a/services/NotifData.qml b/services/NotifData.qml
 index 6f5a860..2af5abd 100644
 --- a/services/NotifData.qml
@@ -2135,7 +2133,7 @@ index 9a8bdac..8bd2e33 100644
                  Colours.showPreview = true;
              }
 diff --git a/shell.qml b/shell.qml
-index 060fbef..15f7e37 100644
+index a85e225..2e815ff 100644
 --- a/shell.qml
 +++ b/shell.qml
 @@ -2,8 +2,15 @@
@@ -2163,17 +2161,13 @@ index 060fbef..15f7e37 100644
  import qs.daemons
  
  ShellRoot {
-@@ -44,9 +53,13 @@ ShellRoot {
+@@ -44,7 +53,9 @@ ShellRoot {
      Background {}
      Drawers {}
      AreaPicker {}
 +    Overview {}
-     Lock {
-         id: lock
-     }
-+    StartupLock {
-+        lock: lock
-+    }
+     Lock {}
++    StartupLock {}
  
      // Daemons
      Shortcuts {}

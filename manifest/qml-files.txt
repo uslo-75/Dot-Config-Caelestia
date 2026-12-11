@@ -10,7 +10,6 @@ modules/bar/components/StatusIcons.qml
 modules/bar/components/Tray.qml
 modules/bar/popouts/Content.qml
 modules/dashboard/Wrapper.qml
-modules/drawers/ContentWindow.qml
 modules/extras/StartupLock.qml
 modules/extras/overview/Overview.qml
 modules/extras/overview/OverviewContent.qml
@@ -64,6 +63,7 @@ services/Clipboard.qml
 services/Colours.qml
 services/Emojis.qml
 services/Extras.qml
+services/Hypr.qml
 services/LauncherState.qml
 services/NotifData.qml
 services/Timers.qml
